@@ -14,7 +14,7 @@ OUT = "/home/user/Doubao/chats/38439031943973378/p776/p776_step_audit.json"
 
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 CODEBLOCK_RE = re.compile(r"```|from sympy|import |def \w+\(|print\(")
-LATEX_RE = re.compile(r"\\\[|\\\(|\frac\{|\\boxed")
+LATEX_RE = re.compile(r"\\\[|\\\(|frac\{|\\boxed")
 
 def load(path):
     rows = []
