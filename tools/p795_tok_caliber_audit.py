@@ -7,7 +7,7 @@ p795_tok_caliber_audit.py
 两件事：
 1) 回读采集脚本确认 tok 口径（PIT-1789：位置字段自查前先回读采集脚本）。
    已人工核对 p761_collect_v3.py L113-133 / p762_collect_v4.py L119-138：
-   - line：text 按 \n 切，1-indexed 行号；
+   - line：text 按换行符切，1-indexed 行号；
    - tok：全局 BPE 下标（full=prompt+text 的 token 序列），不是行内位置；
      char_idx = off(行首字符偏移, 相对 text) + idx(行内字符位置)，
      cum 为 full 各 piece 字符长度累计和，searchsorted 定位覆盖字符的 token 下标；
