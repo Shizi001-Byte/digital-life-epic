@@ -100,7 +100,7 @@ def main():
         word_state = [(w, classify(w, ev_low, full_low, q_low, ext_values)) for w in words]
 
         # 末行答案句是否被摘入证据行
-        full_lines = full[it["qid"]["text"].split("\n")
+        full_lines = full[it["qid"]]["text"].split("\n")
         tail_line = full_lines[-1]
         tail_in = any(norm(x["text"]) == norm(tail_line) for x in ev_lines)
 
