@@ -28,7 +28,8 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, REPORTS)
 
 D = r"\$?\d[\d,]*(?:\.\d+)?"
-CHAIN = re.compile(r"(" + D + r"(?:\s*[+\-*/xX×÷]\s*" + D + r")+)\s*=\s*\$(\d[\d,]*(?:\.\d+)?)")
+NUMSTR = r"[\d,./-]+"
+CHAIN = re.compile(r"(" + D + r"(?:\s*[+\-*/xX×÷]\s*" + D + r")+)\s*=\s*\$(" + D + r")")
 
 
 def latex_clean(s):
@@ -68,11 +69,12 @@ def model_steps(text):
 
 
 # 复刻 model_final 四个 marked 分支 + last-line + last-rhs，分支名与捕获片段一并回传
+# 正则只抓宽松数字串（NUMSTR），负号/小数/分数的解析在代码侧完成，避免可选分组嵌套。
 BRANCH_PATS = [
-    ("hash", r"####\s*(-?[\d,]+(?:\.\d+)?)")),
+    ("hash", r"####\s*(" + NUMSTR + r")"),
     ("boxed", r"\\boxed\s*\{([^}]*)\}"),
-    ("answer_is", r"(?:correct\s+)?answer\s+is:?\s*\$?\s*([\d,]+(?:\.\d+)?(?:/[\d,]+)?))"),
-    ("answer_alt", r"answer\s+is:?\s*\$?\s*([\d,]+(?:\.\d+)?(?:/[\d,]+)?)"),
+    ("answer_is", r"(?:correct\s+)?answer\s+is:?\s*\$?\s*(" + NUMSTR + r")"),
+    ("answer_alt", r"answer\s+is:?\s*\$?\s*(" + NUMSTR + r")"),
 ]
 
 
