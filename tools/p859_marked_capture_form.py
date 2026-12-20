@@ -1,23 +1,18 @@
 # p859 marked 捕获值包装形态回放（纯本地静态，不加载模型）
-# 背景：856 只分层命中通道（answer_is/hash/boxed 壳）；本轮把四个 marked 正则的捕获值原样抽出，
-# 按 plain / fraction / boxed-shell 分层，并回看 raw 末段包装痕迹（$、%、\boxed），
-# 澄清 method 标签 fraction:xxx 的真实归属：它是 marked 通道命中后捕获值含斜杠的形态子标签，
+# 背景：856 只分层命中通道（answer_is/hash/boxed 壳）；本轮把四个 marked 通道的捕获值原样抽出，
+# 按 plain / fraction / no_capture 分层，并回看 raw 末段包装痕迹（$、%、\boxed），
+# 澄清 method 标签 fraction:xxx 的真实归属：它是 answer-is 通道命中后捕获值含斜杠的形态子标签，
 # 不是第四种独立兜底路径。对账：捕获末值解析值 = 落盘 model_final；fraction 标签只出现在含斜杠样本。
-# 复刻 latex_clean / norm_final 与上游 p762_collect_v4.py 一致；命中判定用上游原正则，
-# 包装痕迹与解析判定放代码侧（PIT-1852）。
+# 复刻 latex_clean / norm_final 与上游 p762_collect_v4.py 一致；命中位置枚举与捕获解析放代码侧
+# （PIT-1852：正则只抓宽松串 NUM，不写可选分组嵌套）。
 import os, json, re
 
 RG = "/sandboxdata/workspace/file/pure_yin_engine/yin_tai_engine_v1/yin_tai_data/reports/gua_v2_reasoning"
 CHAINS = os.path.join(RG, "p514_chains.jsonl")
 P762 = os.path.join(RG, "p762_value_points.jsonl")
 
-# 上游四个 marked 正则（顺序复刻，不改动）
-PATS = [
-    ("hash", r"####\s*(-?[\d,]+(?:\.\d+)?))"),
-    ("boxed", r"\\boxed\s*\{([^}]*)\}"),
-    ("answer_is", r"(?:correct\s+)?answer\s+is:?\s*\$?\s*([\d,]+(?:\.\d+)?(?:/[\d,]+)?))"),
-    ("answer_is2", r"answer\s+is:?\s*\$?\s*([\d,]+(?:\.\d+)?(?:/[\d,]+)?))"),
-]
+# 宽松数字串：只抓字符类，负号/小数/分数解析在代码侧
+NUM = r"[\d,./-]+"
 
 
 def latex_clean(s):
@@ -39,6 +34,48 @@ def latex_clean(s):
 def norm_final(s):
     s = latex_clean(s).replace("$", " ").replace("{", " ").replace("}", " ").replace(",", " ")
     return re.sub(r"\s+", " ", s).strip()
+
+
+def occ_positions(t):
+    # 枚举所有 "answer is" 起始位置（大小写不敏感），"correct answer is" 子串一并覆盖
+    low = t.lower()
+    pos = []
+    i = 0
+    while True:
+        j = low.find("answer is", i)
+        if j < 0:
+            break
+        pos.append(j)
+        i = j + len("answer is")
+    return pos
+
+
+def scan_marks(t):
+    # 代码侧命中归属：#### 通道 > answer_is 通道；boxed 壳在 cleaned 已拆（856 空跑），只记 raw 痕迹。
+    # 返回 (通道, 捕获值列表)。宽松串 NUM 抓候选，解析与分数判定放代码侧。
+    # 阻断判定复刻 857：answer is 后片段以 (x) 选项字母括号开头，判 phrase_blocked，不计 answer_is 命中。
+    hash_hit = []
+    for m in re.finditer(r"####\s*(" + NUM + r")", t, re.I):
+        hash_hit.append(m.group(1))
+    if hash_hit:
+        return "hash", hash_hit
+    pos = occ_positions(t)
+    captured = []
+    blocked = False
+    for k, p in enumerate(pos):
+        start = p + len("answer is")
+        end = pos[k + 1] if k + 1 < len(pos) else len(t)
+        seg = t[start:end].strip()
+        if re.match(r"\(\s*[a-zA-Z]\s*\)", seg):
+            blocked = True
+            continue
+        for m in re.finditer(NUM, seg):
+            if re.search(r"\d", m.group(0)):
+                captured.append(m.group(0))
+                break
+    if captured:
+        return "answer_is", captured
+    return ("phrase_blocked" if blocked else "none"), []
 
 
 def parse_capture(v):
@@ -69,15 +106,7 @@ def main():
         qid = d["qid"]
         raw = chains[qid]
         t = norm_final(raw)
-        hit_chan, hits = None, None
-        captured = []
-        for chan, pat in PATS:
-            ms = re.findall(pat, t, re.I)
-            if ms:
-                hit_chan, hits = chan, ms
-                break
-        if hits:
-            captured = [m.strip() for m in hits]
+        hit_chan, captured = scan_marks(t)
         mf = d["model_final"]
         last_cap = captured[-1] if captured else None
         last_val, kind = parse_capture(last_cap)
