@@ -213,7 +213,7 @@ def main():
             print("   rank", s["rank_vs_label"].get(c))
     print("cross")
     for c in CLUES:
-        print(" ", c, result["cross"][c])
+        print(" ", c, result["cross"]["clue"][c])
 
 
 if __name__ == "__main__":
